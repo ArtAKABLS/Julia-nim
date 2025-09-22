@@ -1,22 +1,35 @@
-mutable struct Nim                          # synonym fuer Node im nim-Spielbaum
+mutable struct Nim                          #Node im nim-Spielbaum
     active::Symbol                          #aktiver spieler
     board::Int                              #anzahl der steine
-    moves::Vector{Dict{Int,Real}}           #gleich wie unten
+    moves::Vector{Dict{Int,Real}}           #mögliche Züge 
     children::Dict{Int, Nim}                #direkte kinderknoten
 end
 
 mutable struct GlobalState
     players::Vector{Symbol}                 #spieler insgesamt
     moves::Vector{Dict{Int, Real}}          # 1->Inf, 2->Inf man darf die zuege 1 oder 2 wegnehmen beliebig oft ausfuehren
-    winCondition::Function
-    root::Nim
-    gameStates::Dict{Nim, Real}             #wert des Nim-Knotens
+    winCondition::Function                  #Funktion die entscheidet, ob übergebene Nim-Struktur als gewonnen gilt
+    root::Nim                               #wurzel
+    gameStates::Dict{Nim, Real}             #alle gewerteten spielstände bzw. Nim => Ausgangswert des Nim
 end
 
+#Konstrktor für den Typ GlobalState
 function GlobalState(players, moves, winCondition, board)
     root = Nim(players[1], board, moves, Dict{Int,Nim}())
     return GlobalState(players, moves, winCondition, root, Dict())
 end
+
+
+
+"""
+Funktion die rekursiv den Gewinner eines Nim-Spiels berechnet, falls es eine Gewinnstrategie für das aktuelle Spielbrett gibt.
+
+Input:  gState:  globale Brettstruktur
+        state :  aktuelle Spielstruktur
+
+Output: Real  :  -1 falls Spieler :P1 eine Gewinnstrategie besitzt
+                  1 falls Spieler :P2 eine Gewinnstrategie besitzt
+"""
 
 function minMax(gState::GlobalState, state::Nim)::Real
 
@@ -35,12 +48,12 @@ function minMax(gState::GlobalState, state::Nim)::Real
     end
 
     if state.active == gState.players[1]
-        if all(value -> value < 1, values(state.moves[1]))
+        if all(value -> value < 1, values(state.moves[1]))                  #falls ALLE key => value paare in moves 0 sind (keine möglichen Züge übrig)
             gState.gameStates[state] = 0
             return 0
         end
         maxeval = -1
-        for move in keys(state.moves[1])
+        for move in keys(state.moves[1])                                    #führe MinMax auf alle kinderknoten aus falls Züge in moves verfügbar sind
             if state.moves[1][move] == 0
                 continue
             end
@@ -66,6 +79,22 @@ function minMax(gState::GlobalState, state::Nim)::Real
         return mineval   
     end
 end
+
+
+
+"""
+Funktion die rekursiv den Gewinner eines Nim-Spiels berechnet, falls es eine Gewinnstrategie für das aktuelle Spielbrett gibt. 
+Mit der Erweiterung, dass Minimum/Maximum als Variable übergeben (gespeichert werden) und bestimmte Knoten ausgeschlossen werden können.
+Dies führt zu einer Laufzeit-Verbesserung.
+
+Input:  gState:  globale Brettstruktur
+        state :  aktuelle Spielstruktur
+        alpha :  bestmögliches Ergebnis für den maximierenden Spieler
+        beta  :  bestmögliches Ergebnis für den minimierenden Spieler
+
+Output: Real  :  -1 falls Spieler :P1 eine Gewinnstrategie besitzt
+                  1 falls Spieler :P2 eine Gewinnstrategie besitzt
+"""
 
 function alphaBeta(gState::GlobalState, state::Nim, alpha = -1, beta = 1)::Real
 
@@ -131,6 +160,11 @@ function alphaBeta(gState::GlobalState, state::Nim, alpha = -1, beta = 1)::Real
 
 end
 
+
+"""
+Funktion, die einen Zug in einem Nim-Spiel simuliert und den aktuellen Stand updated.
+"""
+
 function updateState(gState, state, move)
 
     if state.active == gState.players[1]            
@@ -148,6 +182,9 @@ function updateState(gState, state, move)
     return Nim(active, board, state.moves, children)
 end
 
+"""
+Vergleicht 2 Nim-Strukturen miteinander und gibt 
+"""
 function Base.isequal(a::Nim, b::Nim)
     return a.active == b.active && a.board == b.board && a.moves == b.moves
 end
@@ -155,7 +192,7 @@ end
 Base.hash(a::Nim,h::UInt) = hash((a.board,a.active,a.moves),h)
 
 
-
+#=
 moves = [Dict(5 => Inf, 11 => Inf, 10 => Inf, 2 => Inf, 14 => Inf, 3 => Inf), Dict(5 => Inf, 6 => Inf, 7 => Inf, 11 => Inf, 2 => Inf, 8 => Inf, 3 => Inf)]
 winCondition = (game::Nim) -> game.board <= 0
 G = GlobalState([:P1, :P2], moves, winCondition, 41)
@@ -185,5 +222,4 @@ println("Alpha-Beta Value: ", alphaBeta(H, H.root))
 println(length(keys(H.gameStates)))
 time3 = time_ns()
 println((time3-time2)/10^6)
-
-
+=#
